@@ -67,6 +67,7 @@ const build = async ({ html, csv }) => {
 
   const file = path.join(cwd, 'top-sites.json')
   const data = fs.existsSync(file) && JSON.parse(fs.readFileSync(file))
+  fs.rmSync(cwd, { recursive: true })
   return { code, signal, data }
 }
 
