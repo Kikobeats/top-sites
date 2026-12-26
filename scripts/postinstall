@@ -9,7 +9,7 @@ const PCancelable = require('p-cancelable')
 const cheerio = require('cheerio')
 const papa = require('papaparse')
 const pAny = require('p-any')
-const got = require('got')
+const { default: got } = require('got')
 
 // https://www.papaparse.com/docs#config
 const PARSER_OPTS = {
@@ -32,10 +32,14 @@ const toMap = obj =>
     {}
   )
 
+const download = (url, onCancel) => {
+  const controller = new AbortController()
+  onCancel(() => controller.abort())
+  return got(url, { signal: controller.signal })
+}
+
 const fromCSV = PCancelable.fn(async onCancel => {
-  const req = got('https://moz.com/top-500/download/?table=top500Domains')
-  onCancel(() => req.cancel())
-  const { body } = await req
+  const { body } = await download('https://moz.com/top-500/download/?table=top500Domains', onCancel)
   const { data } = papa.parse(body, PARSER_OPTS)
   const items = reduce(data, (acc, obj) => [...acc, toMap(obj)], [])
   return orderBy(items, ['linkingRootDomains'], ['desc', 'desc']).map((item, index) => {
@@ -45,10 +49,7 @@ const fromCSV = PCancelable.fn(async onCancel => {
 })
 
 const fromURL = PCancelable.fn(async onCancel => {
-  const req = got('https://moz.com/top500')
-  onCancel(() => req.cancel())
-
-  const { body } = await req
+  const { body } = await download('https://moz.com/top500', onCancel)
   const $ = cheerio.load(body)
 
   const el = $('tbody tr')
