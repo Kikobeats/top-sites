@@ -74,16 +74,13 @@ const build = async ({ html, csv }) => {
 const BUILT = { code: 0, signal: null, data: [SITE] }
 
 test('writes the HTML list and aborts a hanging CSV download', async t => {
-  const routes = { html: respond(HTML), csv: hang }
-  t.deepEqual(await build(routes), BUILT)
+  t.deepEqual(await build({ html: respond(HTML), csv: hang }), BUILT)
 })
 
 test('writes the CSV list and aborts a hanging HTML download', async t => {
-  const routes = { html: hang, csv: respond(CSV) }
-  t.deepEqual(await build(routes), BUILT)
+  t.deepEqual(await build({ html: hang, csv: respond(CSV) }), BUILT)
 })
 
 test('does not wait for the retry backoff of the losing source', async t => {
-  const routes = { html: respond(HTML), csv: rateLimit }
-  t.deepEqual(await build(routes), BUILT)
+  t.deepEqual(await build({ html: respond(HTML), csv: rateLimit }), BUILT)
 })
