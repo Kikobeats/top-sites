@@ -11,7 +11,8 @@ const test = require('ava')
 const SCRIPT = path.join(__dirname, '../scripts/postinstall')
 const REDIRECT = path.join(__dirname, 'fixtures/redirect-https.js')
 const HTML_PATH = '/top500'
-const CSV_PATH = '/top-500/download/'
+const CSV_PATH = '/top-500/download/?table=top500Domains'
+const CSV_REDIRECT_PATH = '/top-500/download?table=top500Domains'
 const BUILD_TIMEOUT_MS = 8000
 const LOSER_HEAD_START_MS = 200
 const BACKOFF_SECONDS = 30
@@ -35,9 +36,16 @@ const respond = body => (req, res) => setTimeout(() => res.end(body), LOSER_HEAD
 
 const hang = () => {}
 
+const moved = location => (req, res) => res.writeHead(301, { location }).end()
+
 const rateLimit = (req, res) => res.writeHead(503, { 'retry-after': BACKOFF_SECONDS }).end()
 
-const build = async routes => {
+const build = async ({ html, csv }) => {
+  const routes = {
+    [HTML_PATH]: html,
+    [CSV_PATH]: moved(CSV_REDIRECT_PATH),
+    [CSV_REDIRECT_PATH]: csv
+  }
   const server = http.createServer((req, res) => routes[req.url](req, res))
   server.listen(0)
   await once(server, 'listening')
@@ -65,16 +73,16 @@ const build = async routes => {
 const BUILT = { code: 0, signal: null, data: [SITE] }
 
 test('writes the HTML list and aborts a hanging CSV download', async t => {
-  const routes = { [HTML_PATH]: respond(HTML), [CSV_PATH]: hang }
+  const routes = { html: respond(HTML), csv: hang }
   t.deepEqual(await build(routes), BUILT)
 })
 
 test('writes the CSV list and aborts a hanging HTML download', async t => {
-  const routes = { [HTML_PATH]: hang, [CSV_PATH]: respond(CSV) }
+  const routes = { html: hang, csv: respond(CSV) }
   t.deepEqual(await build(routes), BUILT)
 })
 
 test('does not wait for the retry backoff of the losing source', async t => {
-  const routes = { [HTML_PATH]: respond(HTML), [CSV_PATH]: rateLimit }
+  const routes = { html: respond(HTML), csv: rateLimit }
   t.deepEqual(await build(routes), BUILT)
 })
